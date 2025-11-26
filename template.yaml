@@ -1,0 +1,70 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Strava Atlas - Phase 1 Webhook Ingress
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+  StravaWebhookVerifyToken:
+    Type: String
+    NoEcho: true
+    MinLength: 8
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures:
+      - arm64
+    Timeout: 10
+    MemorySize: 256
+    CodeUri: .
+
+Resources:
+  WebhookApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Environment
+
+  WebhookIngressFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub strava-atlas-webhook-ingress-${Environment}
+      Handler: src/handlers/webhook-ingress.handler
+      Environment:
+        Variables:
+          STRAVA_WEBHOOK_VERIFY_TOKEN: !Ref StravaWebhookVerifyToken
+      Events:
+        WebhookGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WebhookApi
+            Path: /webhook
+            Method: GET
+        WebhookPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WebhookApi
+            Path: /webhook
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/handlers/webhook-ingress.ts
+
+Outputs:
+  WebhookApiUrl:
+    Description: Strava webhook subscription URL
+    Value: !Sub https://${WebhookApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/webhook
