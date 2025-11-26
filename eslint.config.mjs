@@ -1,7 +1,8 @@
+import { defineConfig } from 'eslint/config';
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config(
+export default defineConfig([
   { ignores: ['node_modules/**', 'dist/**', '.aws-sam/**'] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -13,4 +14,4 @@ export default tseslint.config(
       'no-var': 'error',
     }
   }
-);
+]);
