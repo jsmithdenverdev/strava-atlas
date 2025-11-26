@@ -19,18 +19,40 @@ Globals:
     Runtime: nodejs20.x
     Architectures:
       - arm64
-    Timeout: 10
-    MemorySize: 256
+    Timeout: 5
+    MemorySize: 128
     CodeUri: .
 
 Resources:
+  # CloudWatch Log Groups (explicit retention saves cost vs infinite default)
+  WebhookIngressLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/strava-atlas-webhook-ingress-${Environment}
+      RetentionInDays: 7
+
+  WebhookApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/strava-atlas-webhook-api-${Environment}
+      RetentionInDays: 7
+
+  # API Gateway with throttling and access logging
   WebhookApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: !Ref Environment
+      AccessLogSettings:
+        DestinationArn: !GetAtt WebhookApiLogGroup.Arn
+        Format: '$context.requestId $context.httpMethod $context.path $context.status $context.responseLength $context.error.message'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
 
+  # Lambda Function
   WebhookIngressFunction:
     Type: AWS::Serverless::Function
+    DependsOn: WebhookIngressLogGroup
     Properties:
       FunctionName: !Sub strava-atlas-webhook-ingress-${Environment}
       Handler: src/handlers/webhook-ingress.handler
